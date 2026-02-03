@@ -1,0 +1,39 @@
+name: Build OpenWrt AX3000T
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install deps
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential zstd wget
+
+      - name: Download ImageBuilder
+        run: |
+          wget https://downloads.openwrt.org/releases/24.10.3/targets/mediatek/filogic/openwrt-imagebuilder-24.10.3-mediatek-filogic.Linux-x86_64.tar.zst
+          tar --zstd -xvf openwrt-imagebuilder-*.tar.zst
+          mv openwrt-imagebuilder-* builder
+
+      - name: Add Passwall2 repo
+        run: |
+          cd builder
+          echo 'src-git passwall2 https://github.com/xiaorouji/openwrt-passwall2.git' >> repositories.conf
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Build firmware
+        run: |
+          cd builder
+          make image PROFILE=xiaomi_ax3000t \
+          PACKAGES="luci-ssl luci-app-passwall2 passwall2 dnsmasq-full -dnsmasq kmod-nft-tproxy kmod-nft-socket kmod-tun curl nano htop"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: builder/bin/targets/mediatek/filogic/*.bin
